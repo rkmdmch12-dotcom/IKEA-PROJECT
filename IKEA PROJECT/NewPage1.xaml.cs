@@ -7,21 +7,15 @@ public partial class NewPage1 : ContentPage
         InitializeComponent();
     }
 
-    private async void OnCityClicked(object sender, EventArgs e)
+    private async void OnCitySelected_Clicked(object sender, EventArgs e)
     {
-        if (sender is Button btn && btn.CommandParameter is string selectedCity)
+        if (sender is Button button && button.Text != null)
         {
-            await Navigation.PushAsync(new MainPage(selectedCity));
+            // מנקים את האמוג'י והמילה איקאה כדי לקבל רק את שם העיר הנקי
+            string cityName = button.Text.Replace("📍", "").Replace("איקאה", "").Trim();
+
+            // מעבר לעמוד המפה ושליחת שם העיר
+            await Navigation.PushAsync(new MainPage(cityName));
         }
-    }
-
-    private async void OnLoginClicked(object sender, EventArgs e)
-    {
-        await DisplayAlertAsync("התחבר", "כאן ייפתח מסך ההתחברות שלך", "אישור");
-    }
-
-    private async void OnRegisterClicked(object sender, EventArgs e)
-    {
-        await DisplayAlertAsync("הירשם", "כאן ייפתח מסך ההרשמה שלך", "אישור");
     }
 }
