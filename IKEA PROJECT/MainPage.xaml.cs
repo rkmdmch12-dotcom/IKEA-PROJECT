@@ -6,7 +6,7 @@ public partial class MainPage : ContentPage
 {
     private readonly string currentCity;
     private readonly MapRouteDrawable mapDrawable = new();
-    private readonly List<PointF> tappedPoints = new();
+    private readonly StoreMapDrawable drawable = new();
 
     public class CityMapConfig
     {
@@ -48,42 +48,7 @@ public partial class MainPage : ContentPage
         LoadCityImage();
         BuildMap();
     }
-    private readonly StoreMapDrawable drawable;
 
-    public MapPage()
-    {
-        InitializeComponent();
-
-        drawable = new StoreMapDrawable();
-
-        MapCanvas.Drawable = drawable;
-    }
-
-    // מופעל כשהמשתמש נוגע במפה
-    private void OnMapTouched(
-        object sender, TouchEventArgs e)
-    {
-        if (e.Touches.Length == 0)
-            return;
-
-        // מקבלים את מיקום הלחיצה
-        var point = e.Touches[0];
-
-        // מוסיפים את הנקודה לרשימה
-        drawable.Points.Add(point);
-
-        // מבקשים לצייר מחדש
-        MapCanvas.Invalidate();
-    }
-
-    // ניקוי המפה
-    private void OnClearClicked(
-        object sender, EventArgs e)
-    {
-        drawable.Points.Clear();
-
-        MapCanvas.Invalidate();
-    }
     private void SetupCityMaps()
     {
         cityMaps["תל אביב"] = new CityMapConfig
@@ -221,7 +186,12 @@ public partial class MainPage : ContentPage
             }
         }
 
+        drawable.Points.Clear();
+
         mapDrawable.RoutePoints = calculatedPoints;
+
+        mapGraphicsView.Drawable = mapDrawable;
+
         mapGraphicsView.Invalidate();
     }
 
@@ -285,15 +255,25 @@ public partial class MainPage : ContentPage
         if (e.GetPosition(mapGraphicsView) is not Point tapPos)
             return;
 
-        PointF clickedPoint = new PointF((float)tapPos.X, (float)tapPos.Y);
+        PointF clickedPoint = new PointF(
+            (float)tapPos.X,
+            (float)tapPos.Y);
 
-        if (tappedPoints.Count >= 2)
-        {
-            tappedPoints.Clear();
-        }
+        // הוספת הנקודה לרשימת הנקודות
+        drawable.Points.Add(clickedPoint);
 
-        tappedPoints.Add(clickedPoint);
-        mapDrawable.RoutePoints = new List<PointF>(tappedPoints);
+        // בחירת מנגנון הציור הידני
+        mapGraphicsView.Drawable = drawable;
+
+        // ציור מחדש
+        mapGraphicsView.Invalidate();
+    }
+    private void OnClearClicked(object sender, EventArgs e)
+    {
+        drawable.Points.Clear();
+
+        mapGraphicsView.Drawable = mapDrawable;
+
         mapGraphicsView.Invalidate();
     }
 }

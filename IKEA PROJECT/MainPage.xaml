@@ -62,52 +62,37 @@
                                FontAttributes="Bold"/>
                     </HorizontalStackLayout>
 
-                    <!-- בחירת מוצא ויעד --><!--
+                    <!-- בחירת מוצא ויעד -->
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+
                         <VerticalStackLayout Grid.Column="0" Spacing="3">
-                            <Label Text="מנקודת מוצא:" TextColor="#777" FontSize="11"/>
-                            <Picker x:Name="StartPicker" 
-                                    Title="בחר מוצא"
-                                    TextColor="#111"
-                                    BackgroundColor="#F4F5F7"/>
+                            <Label Text="מנקודת מוצא:"
+               TextColor="#777"
+               FontSize="11"/>
+
+                            <Picker x:Name="StartPicker"
+                Title="בחר מוצא"
+                TextColor="#111"
+                BackgroundColor="#F4F5F7"/>
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="3">
-                            <Label Text="אל יעד:" TextColor="#777" FontSize="11"/>
-                            <Picker x:Name="TargetPicker" 
-                                    Title="בחר יעד"
-                                    TextColor="#111"
-                                    BackgroundColor="#F4F5F7"/>
+                            <Label Text="אל יעד:"
+               TextColor="#777"
+               FontSize="11"/>
+
+                            <Picker x:Name="TargetPicker"
+                Title="בחר יעד"
+                TextColor="#111"
+                BackgroundColor="#F4F5F7"/>
                         </VerticalStackLayout>
-                    </Grid>-->
-                    <Grid RowDefinitions="Auto,*,Auto"
-  Padding="15"
-  RowSpacing="15">
 
-
-                        <Label
-Grid.Row="0"
-Text="מפת החנות"
-FontSize="26"
-FontAttributes="Bold"
-HorizontalTextAlignment="Center"
-TextColor="#0058A3" />
-
-                        <GraphicsView
-Grid.Row="1"
-x:Name="MapCanvas"
-BackgroundColor="White"
-StartInteraction="OnMapTouched" />
-
-
-                        <Button
-Grid.Row="2"
-Text="נקה ציור"
-Clicked="OnClearClicked"
-BackgroundColor="#0058A3"
-TextColor="White"
-HeightRequest="55"
-CornerRadius="12" />
+                        <Button Text="נקה סימון ידני"
+        Clicked="OnClearClicked"
+        BackgroundColor="#0058A3"
+        TextColor="White"
+        HeightRequest="45"
+        CornerRadius="12"/>
 
                     </Grid>
                     <!-- כפתור חישוב צהוב זוהר ובולט -->
