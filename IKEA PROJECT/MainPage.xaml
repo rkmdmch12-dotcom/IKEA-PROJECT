@@ -10,10 +10,16 @@
 
         <!-- 1. שכבת הרקע: המפה תופסת את כל המסך מקצה לקצה -->
         <Grid>
+
+
+
             <Image x:Name="CityMapImage"
                    Aspect="AspectFill"
                    HorizontalOptions="Fill"
                    VerticalOptions="Fill"/>
+          
+            <Image Source="tile.png" />
+
 
             <GraphicsView x:Name="mapGraphicsView"
                           HorizontalOptions="Fill"
@@ -23,6 +29,7 @@
                     <TapGestureRecognizer Tapped="OnMapTapped"/>
                 </GraphicsView.GestureRecognizers>
             </GraphicsView>
+      
         </Grid>
 
         <!-- 2. שכבה עליונה מרחפת: כותרת הסניף בסגנון איקאה -->
@@ -87,13 +94,17 @@
                 BackgroundColor="#F4F5F7"/>
                         </VerticalStackLayout>
 
-                        <Button Text="נקה סימון ידני"
-        Clicked="OnClearClicked"
-        BackgroundColor="#0058A3"
-        TextColor="White"
-        HeightRequest="45"
-        CornerRadius="12"/>
+    
 
+                    </Grid>
+                    <Grid>
+                        <Button Text="נקה סימון ידני"
+Clicked="OnClearClicked"
+BackgroundColor="#0058A3"
+TextColor="White"
+HeightRequest="30"
+                    Padding="10"
+CornerRadius="12"/>
                     </Grid>
                     <!-- כפתור חישוב צהוב זוהר ובולט -->
                     <Button Text="התחל ניווט 🚀"

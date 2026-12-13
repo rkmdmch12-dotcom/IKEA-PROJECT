@@ -1,4 +1,5 @@
-﻿using Microsoft.Maui.Graphics;
+﻿using IKEA_PROJECT.Models;
+using Microsoft.Maui.Graphics;
 
 namespace IKEA_PROJECT;
 
@@ -12,6 +13,46 @@ public partial class MainPage : ContentPage
     {
         public string ImageFileName { get; set; } = string.Empty;
         public Dictionary<string, PointF> Coordinates { get; set; } = new();
+    }
+    private readonly DataBaseServies database =
+    new DataBaseServies();
+
+
+    private List<MapNode> nodes = new();
+
+
+    private List<MapEdge> edges = new();
+
+
+    private int currentMapId = 1;
+    private async void OnMapClicked(
+    object sender, TouchEventArgs e)
+    {
+        PointF point = e.Touches[0];
+
+
+        MapNode node = new MapNode
+        {
+            X = point.X / (float)MapCanvas.Width,
+
+
+            Y = point.Y / (float)MapCanvas.Height,
+
+
+            Name = "נקודה " + (nodes.Count + 1),
+
+
+            MapId = currentMapId
+        };
+
+
+        await database.AddNodeAsync(node);
+
+
+        nodes.Add(node);
+
+
+        MapCanvas.Invalidate();
     }
 
     private readonly List<string> locations = new()
