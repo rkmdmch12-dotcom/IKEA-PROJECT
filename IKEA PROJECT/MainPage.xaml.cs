@@ -1,320 +1,374 @@
-﻿using IKEA_PROJECT.Models;
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using IKEA_PROJECT.Models;
+using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 
 namespace IKEA_PROJECT;
 
 public partial class MainPage : ContentPage
 {
-    private readonly string currentCity;
-    private readonly MapRouteDrawable mapDrawable = new();
-    private readonly StoreMapDrawable drawable = new();
+    // השם תואם לקוד שנשלח. אם המחלקה נקראת DatabaseService, לשנות כאן.
+    private readonly DataBaseServies database = new();
+    private readonly int currentMapId;
+    private readonly List<MapNode> nodes = new();
+    private readonly List<MapEdge> edges = new();
+    private readonly List<int> route = new();
+    private MapNode? lastNode;
+    private bool busy;
+    private bool ready;
 
-    public class CityMapConfig
-    {
-        public string ImageFileName { get; set; } = string.Empty;
-        public Dictionary<string, PointF> Coordinates { get; set; } = new();
-    }
-    private readonly DataBaseServies database =
-    new DataBaseServies();
-
-
-    private List<MapNode> nodes = new();
-
-
-    private List<MapEdge> edges = new();
-
-
-    private int currentMapId = 1;
-    private async void OnMapClicked(
-    object sender, TouchEventArgs e)
-    {
-        PointF point = e.Touches[0];
-
-
-        MapNode node = new MapNode
-        {
-            X = point.X / (float)MapCanvas.Width,
-
-
-            Y = point.Y / (float)MapCanvas.Height,
-
-
-            Name = "נקודה " + (nodes.Count + 1),
-
-
-            MapId = currentMapId
-        };
-
-
-        await database.AddNodeAsync(node);
-
-
-        nodes.Add(node);
-
-
-        MapCanvas.Invalidate();
-    }
-
-    private readonly List<string> locations = new()
-    {
-        "כניסה",
-        "סלון",
-        "מטבחים",
-        "פינת אוכל",
-        "חדרי שינה",
-        "תאורה",
-        "קופות"
-    };
-
-    private readonly Dictionary<string, List<(string destination, double distance)>> map = new();
-    private readonly Dictionary<string, CityMapConfig> cityMaps = new();
-
-    public MainPage() : this("תל אביב")
-    {
-    }
+    public MainPage() : this("תל אביב") { }
 
     public MainPage(string city)
     {
         InitializeComponent();
-        currentCity = city;
-        CityTitleLabel.Text = $"איקאה • {currentCity}";
-        Title = currentCity;
 
-        mapGraphicsView.Drawable = mapDrawable;
+        var config = city switch
+        {
+            "תל אביב" => (Id: 1, Image: "ta_map.png"),
+            "ראשון לציון" => (Id: 2, Image: "rishon_map.png"),
+            "באר שבע" => (Id: 3, Image: "beer_sheva_map.png"),
+            _ => throw new ArgumentException("סניף לא מוכר", nameof(city))
+        };
 
-        StartPicker.ItemsSource = locations;
-        TargetPicker.ItemsSource = locations;
-
-        SetupCityMaps();
-        LoadCityImage();
-        BuildMap();
+        currentMapId = config.Id;
+        CityTitleLabel.Text = $"איקאה • {city}";
+        Title = city;
+        CityMapImage.Source = config.Image;
+        CityMapImage.Aspect = Aspect.Fill;
+        mapGraphicsView.BackgroundColor = Colors.Transparent;
+        mapGraphicsView.Drawable = new FloorDrawing(this);
+        ResetRoute();
     }
 
-    private void SetupCityMaps()
+    // טעינת הנתונים בכל חזרה לעמוד. אין חיבור אוטומטי לנקודה מהפעלה קודמת.
+    protected override async void OnAppearing()
     {
-        cityMaps["תל אביב"] = new CityMapConfig
+        base.OnAppearing();
+        if (busy) return;
+        busy = true;
+        ready = false;
+        try
         {
-            ImageFileName = "ta_map.png",
-            Coordinates = new Dictionary<string, PointF>
-            {
-                { "כניסה", new PointF(40, 180) },
-                { "סלון", new PointF(110, 120) },
-                { "מטבחים", new PointF(110, 210) },
-                { "פינת אוכל", new PointF(190, 210) },
-                { "חדרי שינה", new PointF(210, 120) },
-                { "תאורה", new PointF(170, 55) },
-                { "קופות", new PointF(270, 150) }
-            }
-        };
-
-        cityMaps["ראשון לציון"] = new CityMapConfig
+            var savedNodes = await database.GetNodesAsync(currentMapId);
+            var savedEdges = await database.GetEdgesAsync(currentMapId);
+            nodes.Clear();
+            nodes.AddRange(savedNodes.OrderBy(n => n.Id));
+            edges.Clear();
+            edges.AddRange(savedEdges);
+            lastNode = null;
+            ResetRoute();
+            RefreshPickers();
+            ready = true;
+            ShowStatus(nodes.Count == 0
+                ? "לחצי על המפה כדי לסמן את נקודת ההתחלה"
+                : $"נטענו {nodes.Count} נקודות ו־{edges.Count} מעברים");
+        }
+        catch (Exception ex)
         {
-            ImageFileName = "rishon_map.png",
-            Coordinates = new Dictionary<string, PointF>
-            {
-                { "כניסה", new PointF(35, 190) },
-                { "סלון", new PointF(95, 140) },
-                { "מטבחים", new PointF(145, 215) },
-                { "פינת אוכל", new PointF(205, 190) },
-                { "חדרי שינה", new PointF(230, 115) },
-                { "תאורה", new PointF(155, 50) },
-                { "קופות", new PointF(275, 165) }
-            }
-        };
-
-        cityMaps["באר שבע"] = new CityMapConfig
+            ShowStatus($"טעינת המפה נכשלה. {ex.Message}", true);
+        }
+        finally
         {
-            ImageFileName = "beer_sheva_map.png",
-            Coordinates = new Dictionary<string, PointF>
-            {
-                { "כניסה", new PointF(45, 175) },
-                { "סלון", new PointF(115, 130) },
-                { "מטבחים", new PointF(135, 205) },
-                { "פינת אוכל", new PointF(195, 200) },
-                { "חדרי שינה", new PointF(225, 125) },
-                { "תאורה", new PointF(165, 60) },
-                { "קופות", new PointF(265, 155) }
-            }
-        };
-    }
-
-    private void LoadCityImage()
-    {
-        if (cityMaps.TryGetValue(currentCity, out var config) && !string.IsNullOrWhiteSpace(config.ImageFileName))
-        {
-            CityMapImage.Source = config.ImageFileName;
+            busy = false;
+            mapGraphicsView.Invalidate();
         }
     }
 
-    private void BuildMap()
+    private void RefreshPickers()
     {
-        foreach (string location in locations)
-        {
-            map[location] = new List<(string, double)>();
-        }
-
-        AddConnection("כניסה", "סלון", 30);
-        AddConnection("כניסה", "מטבחים", 55);
-        AddConnection("סלון", "חדרי שינה", 40);
-        AddConnection("סלון", "תאורה", 25);
-        AddConnection("מטבחים", "פינת אוכל", 35);
-        AddConnection("פינת אוכל", "חדרי שינה", 45);
-        AddConnection("תאורה", "קופות", 60);
-        AddConnection("חדרי שינה", "קופות", 35);
-        AddConnection("פינת אוכל", "קופות", 50);
+        // המזהה מבדיל גם בין נקודות בעלות אותו שם.
+        var labels = nodes.Select(n => $"{n.Name} (#{n.Id})").ToList();
+        StartPicker.ItemsSource = labels;
+        TargetPicker.ItemsSource = labels;
+        StartPicker.SelectedIndex = -1;
+        TargetPicker.SelectedIndex = -1;
     }
 
-    private void AddConnection(string first, string second, double distance)
+    // ב־XAML יש לחבר פעם אחת באמצעות TapGestureRecognizer עם Tapped="OnMapTapped".
+    private async void OnMapTapped(object sender, TappedEventArgs e)
     {
-        map[first].Add((second, distance));
-        map[second].Add((first, distance));
+        if (!ready || busy || e.GetPosition(mapGraphicsView) is not Point tap)
+            return;
+
+        double w = mapGraphicsView.Width;
+        double h = mapGraphicsView.Height;
+        if (w <= 0 || h <= 0 || tap.X < 0 || tap.X > w || tap.Y < 0 || tap.Y > h)
+            return;
+
+        busy = true;
+        bool nodeSaved = false;
+        try
+        {
+            // לחיצה ליד צומת קיים משתמשת במזהה שלו, כדי לאפשר הסתעפות.
+            MapNode? next = FindNearby(tap, w, h);
+            MapNode? previous = lastNode;
+            if (next != null && next.Id == previous?.Id)
+            {
+                OnFinishLine();
+                return;
+            }
+
+            if (next == null)
+            {
+                string? name = await DisplayPromptAsync("נקודה חדשה",
+                    "הקלידי שם למחלקה או לצומת", "המשך", "ביטול",
+                    initialValue: $"נקודה {nodes.Count + 1}");
+                if (name == null) return;
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    ShowStatus("יש להזין שם לנקודה", true);
+                    return;
+                }
+
+                next = new MapNode
+                {
+                  X = (float)(tap.X / w),
+                    Y = (float)(tap.Y / h),
+                    Name = name.Trim(),
+                    MapId = currentMapId
+                };
+            }
+
+            bool connect = previous != null && !edges.Any(edge =>
+                (edge.FromNodeId == previous.Id && edge.ToNodeId == next.Id) ||
+                (edge.ToNodeId == previous.Id && edge.FromNodeId == next.Id));
+
+            double meters = 0;
+            if (connect)
+            {
+                // המרחק נלקח מהמפה או מהמדידה, כדי לא להציג פיקסלים כמטרים.
+                string? value = await DisplayPromptAsync("אורך המעבר במטרים",
+                    $"מה המרחק בין {previous!.Name} לבין {next.Name}?",
+                    "שמירה", "ביטול", keyboard: Microsoft.Maui.Keyboard.Numeric);
+                if (value == null) return;
+                if (!double.TryParse(value.Replace(',', '.'), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out meters) ||
+                    !double.IsFinite(meters) || meters <= 0)
+                {
+                    ShowStatus("יש להזין מרחק חיובי במטרים. לחצי שוב על היעד", true);
+                    return;
+                }
+            }
+
+            // SQLite מקצה את המזהה לאחר ההוספה. רק אז אפשר ליצור את הקשת.
+            if (next.Id == 0)
+            {
+                await database.AddNodeAsync(next);
+                nodes.Add(next);
+                nodeSaved = true;
+                RefreshPickers();
+                ResetRoute();
+            }
+
+            if (connect)
+            {
+                var edge = new MapEdge
+                {
+                    MapId = currentMapId,
+                    FromNodeId = previous!.Id,
+                    ToNodeId = next.Id,
+                    Distance = meters,
+                    IsBlocked = false
+                };
+                await database.AddEdgeAsync(edge);
+                edges.Add(edge);
+            }
+
+            lastNode = next;
+            ResetRoute();
+            ShowStatus(connect
+                ? $"נשמר מעבר של {meters:0.##} מ׳. המשיכי או לחצי שוב על הנקודה לסיום"
+                : $"נבחרה {next.Name}. לחצי על הנקודה הבאה או שוב על אותה נקודה לסיום");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(nodeSaved
+                ? $"הנקודה נשמרה. לחצי עליה שוב כדי לנסות לחבר אותה. {ex.Message}"
+                : $"הפעולה נכשלה. {ex.Message}", true);
+        }
+        finally
+        {
+            busy = false;
+            mapGraphicsView.Invalidate();
+        }
+    }
+
+    private MapNode? FindNearby(Point tap, double w, double h)
+    {
+        MapNode? nearest = null;
+        double best = 15 * 15;
+        foreach (var n in nodes)
+        {
+            double dx = tap.X - n.X * w;
+            double dy = tap.Y - n.Y * h;
+            double squared = dx * dx + dy * dy;
+            if (squared <= best)
+            {
+                nearest = n;
+                best = squared;
+            }
+        }
+        return nearest;
+    }
+
+    private void OnFinishLine()
+    {
+        lastNode = null;
+        ShowStatus("החיבור הסתיים. אפשר להתחיל מעבר אחר או לחשב מסלול");
+        mapGraphicsView.Invalidate();
+    }
+
+    // ניקוי מסיים את החיבור ומסיר את ההדגשה. הנתונים השמורים נשארים.
+    private void OnClearClicked(object sender, EventArgs e)
+    {
+        if (busy) return;
+        ResetRoute();
+        StartPicker.SelectedIndex = TargetPicker.SelectedIndex = -1;
+        OnFinishLine();
+    }
+
+    private void ResetRoute()
+    {
+        route.Clear();
+        RouteLabel.Text = "";
+        DistanceKmLabel.Text = "";
+        TimeLabel.Text = "";
+    }
+
+    private void ShowStatus(string message, bool error = false)
+    {
+        StatusLabel.Text = message;
+        StatusLabel.TextColor = error ? Colors.Red : Colors.DarkGreen;
     }
 
     private void CalculateRoute_Clicked(object sender, EventArgs e)
     {
-        string? start = StartPicker.SelectedItem as string;
-        string? target = TargetPicker.SelectedItem as string;
-
-        if (start == null || target == null)
+        if (!ready || busy) return;
+        lastNode = null;
+        ResetRoute();
+        int from = StartPicker.SelectedIndex;
+        int to = TargetPicker.SelectedIndex;
+        if (from < 0 || to < 0 || from >= nodes.Count || to >= nodes.Count || from == to)
         {
-            StatusLabel.Text = "יש לבחור נקודת מוצא ויעד";
-            StatusLabel.TextColor = Colors.Red;
+            ShowStatus("בחרי שתי נקודות שונות למוצא וליעד", true);
+            mapGraphicsView.Invalidate();
             return;
         }
 
-        if (start == target)
+        var result = FindShortestPath(nodes[from].Id, nodes[to].Id);
+        route.AddRange(result.Path);
+        if (route.Count == 0)
         {
-            StatusLabel.Text = "יש לבחור שתי נקודות שונות";
-            StatusLabel.TextColor = Colors.Red;
-            return;
+            ShowStatus("אין מעבר פתוח המחבר בין הנקודות", true);
         }
-
-        var result = FindShortestPath(start, target);
-
-        if (result.path.Count == 0)
+        else
         {
-            StatusLabel.Text = "לא נמצא מסלול";
-            StatusLabel.TextColor = Colors.Red;
-            return;
+            var names = nodes.ToDictionary(n => n.Id, n => n.Name);
+            RouteLabel.Text = string.Join(" ← ", route.Select(id => names[id]));
+            DistanceKmLabel.Text = result.Meters < 1000
+                ? $"{result.Meters:0.##} מ׳"
+                : $"{result.Meters / 1000:0.###} ק״מ";
+            TimeLabel.Text = $"כ־{Math.Ceiling(result.Meters / 60.0)} דק׳";
+            ShowStatus("המסלול הקצר ביותר מסומן בירוק");
         }
-
-        RouteLabel.Text = string.Join(" ← ", result.path);
-
-        double distanceInKm = result.distance / 1000.0;
-        DistanceKmLabel.Text = $"{distanceInKm:0.##} ק\"מ";
-
-        double minutes = Math.Ceiling(result.distance / 60.0);
-        TimeLabel.Text = $"{minutes} דקות";
-
-        StatusLabel.Text = "המסלול חושב בהצלחה!";
-        StatusLabel.TextColor = Colors.Green;
-
-        DrawRouteOnMap(result.path);
-    }
-
-    private void DrawRouteOnMap(List<string> path)
-    {
-        if (!cityMaps.TryGetValue(currentCity, out var cityConfig))
-            return;
-
-        var calculatedPoints = new List<PointF>();
-
-        foreach (var locationName in path)
-        {
-            if (cityConfig.Coordinates.TryGetValue(locationName, out var point))
-            {
-                calculatedPoints.Add(point);
-            }
-        }
-
-        drawable.Points.Clear();
-
-        mapDrawable.RoutePoints = calculatedPoints;
-
-        mapGraphicsView.Drawable = mapDrawable;
-
         mapGraphicsView.Invalidate();
     }
 
-    private (List<string> path, double distance) FindShortestPath(string start, string target)
+    // דייקסטרה על מזהי הנקודות של הסניף הנוכחי. כל מעבר פתוח הוא דו־כיווני.
+    private (List<int> Path, double Meters) FindShortestPath(int start, int target)
     {
-        var distances = locations.ToDictionary(x => x, x => double.PositiveInfinity);
-        var previous = new Dictionary<string, string>();
-        var visited = new HashSet<string>();
-
-        distances[start] = 0;
-
-        while (visited.Count < locations.Count)
+        var graph = nodes.ToDictionary(n => n.Id,
+            n => new List<(int Id, double Weight)>());
+        foreach (var edge in edges)
         {
-            string? current = locations
-                .Where(x => !visited.Contains(x))
-                .OrderBy(x => distances[x])
-                .FirstOrDefault();
+            if (edge.IsBlocked || edge.Distance <= 0 || !double.IsFinite(edge.Distance))
+                continue;
+            if (!graph.TryGetValue(edge.FromNodeId, out var a) ||
+                !graph.TryGetValue(edge.ToNodeId, out var b))
+                continue;
+            a.Add((edge.ToNodeId, edge.Distance));
+            b.Add((edge.FromNodeId, edge.Distance));
+        }
 
-            if (current == null || double.IsPositiveInfinity(distances[current]))
-                break;
+        var distance = nodes.ToDictionary(n => n.Id, n => double.PositiveInfinity);
+        var previous = new Dictionary<int, int>();
+        var queue = new PriorityQueue<int, double>();
+        distance[start] = 0;
+        queue.Enqueue(start, 0);
 
-            if (current == target)
-                break;
-
-            visited.Add(current);
-
-            foreach (var neighbor in map[current])
+        while (queue.TryDequeue(out int current, out double cost))
+        {
+            if (cost > distance[current]) continue;
+            if (current == target) break;
+            foreach (var neighbor in graph[current])
             {
-                double newDistance = distances[current] + neighbor.distance;
-
-                if (newDistance < distances[neighbor.destination])
-                {
-                    distances[neighbor.destination] = newDistance;
-                    previous[neighbor.destination] = current;
-                }
+                double candidate = cost + neighbor.Weight;
+                if (candidate >= distance[neighbor.Id]) continue;
+                distance[neighbor.Id] = candidate;
+                previous[neighbor.Id] = current;
+                queue.Enqueue(neighbor.Id, candidate);
             }
         }
 
-        if (double.IsPositiveInfinity(distances[target]))
-            return (new List<string>(), 0);
-
-        var path = new List<string>();
-        string step = target;
-        path.Add(step);
-
-        while (step != start)
-        {
-            if (!previous.ContainsKey(step))
-                return (new List<string>(), 0);
-
-            step = previous[step];
-            path.Add(step);
-        }
-
+        var path = new List<int>();
+        if (double.IsPositiveInfinity(distance[target])) return (path, 0);
+        for (int id = target; id != start; id = previous[id])
+            path.Add(id);
+        path.Add(start);
         path.Reverse();
-        return (path, distances[target]);
+        return (path, distance[target]);
     }
 
-    private void OnMapTapped(object sender, TappedEventArgs e)
+    // אותו ציור משמש להצגת הרשת, הצומת הפעיל והמסלול המחושב.
+    private sealed class FloorDrawing : IDrawable
     {
-        if (e.GetPosition(mapGraphicsView) is not Point tapPos)
-            return;
+        private readonly MainPage page;
+        public FloorDrawing(MainPage page) => this.page = page;
 
-        PointF clickedPoint = new PointF(
-            (float)tapPos.X,
-            (float)tapPos.Y);
+        public void Draw(ICanvas canvas, RectF dirtyRect)
+        {
+            float w = (float)page.mapGraphicsView.Width;
+            float h = (float)page.mapGraphicsView.Height;
+            if (w <= 0 || h <= 0) return;
+            var points = page.nodes.ToDictionary(n => n.Id,
+                n => new PointF(n.X * w, n.Y * h));
 
-        // הוספת הנקודה לרשימת הנקודות
-        drawable.Points.Add(clickedPoint);
+            canvas.SaveState();
+            canvas.StrokeSize = 3;
+            foreach (var edge in page.edges)
+            {
+                if (!points.TryGetValue(edge.FromNodeId, out var a) ||
+                    !points.TryGetValue(edge.ToNodeId, out var b)) continue;
+                canvas.StrokeColor = edge.IsBlocked ? Colors.Red : Colors.SteelBlue;
+                canvas.DrawLine(a.X, a.Y, b.X, b.Y);
+            }
 
-        // בחירת מנגנון הציור הידני
-        mapGraphicsView.Drawable = drawable;
+            canvas.StrokeColor = Colors.Green;
+            canvas.StrokeSize = 7;
+            for (int i = 1; i < page.route.Count; i++)
+            {
+                var a = points[page.route[i - 1]];
+                var b = points[page.route[i]];
+                canvas.DrawLine(a.X, a.Y, b.X, b.Y);
+            }
 
-        // ציור מחדש
-        mapGraphicsView.Invalidate();
-    }
-    private void OnClearClicked(object sender, EventArgs e)
-    {
-        drawable.Points.Clear();
-
-        mapGraphicsView.Drawable = mapDrawable;
-
-        mapGraphicsView.Invalidate();
+            canvas.FontSize = 12;
+            canvas.FontColor = Colors.White;
+            foreach (var node in page.nodes)
+            {
+                var p = points[node.Id];
+                canvas.FillColor = node.Id == page.lastNode?.Id ? Colors.DarkOrange :
+                    page.route.Contains(node.Id) ? Colors.Green : Colors.DarkBlue;
+                canvas.FillCircle(p.X, p.Y, 12);
+                canvas.DrawString(node.Id.ToString(), p.X - 15, p.Y - 10, 30, 20,
+                    HorizontalAlignment.Center, VerticalAlignment.Center);
+            }
+            canvas.RestoreState();
+        }
     }
 }

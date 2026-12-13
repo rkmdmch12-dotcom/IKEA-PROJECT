@@ -10,8 +10,8 @@ namespace IKEA_PROJECT.Models
     {
         [PrimaryKey,AutoIncrement]
         public int Id { get; set; }
-        public int x { get; set; }
-        public int y { get; set; }
+        public float X { get; set; }
+        public float Y { get; set; }
         public  string Name { get; set; }
         public int MapId { get; set; }
     }
