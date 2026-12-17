@@ -1,3 +1,8 @@
 <Solution>
-  <Project Path="IKEA PROJECT/IKEA PROJECT.csproj" />
+  <Project Path="IKEA PROJECT/IKEA PROJECT.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+  <Project Path="IKEA_Manager/IKEA_Manager.csproj" Id="ecf4b8f8-13be-4704-9a4d-3948c0f7cb9d">
+    <Deploy Solution="Debug|*" />
+  </Project>
 </Solution>

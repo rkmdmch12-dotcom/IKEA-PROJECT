@@ -34,16 +34,16 @@
 
         <!-- 2. שכבה עליונה מרחפת: כותרת הסניף בסגנון איקאה -->
         <VerticalStackLayout VerticalOptions="Start" Padding="20,15,20,0">
-            <Frame BackgroundColor="#0051BA"
+            <Frame>BackgroundColor="#FFCC00"
                    CornerRadius="18"
                    HasShadow="True"
                    Padding="16,10"
-                   BorderColor="#FFCC00">
+                   BorderColor="#0051BA"
                 <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
                     <Label Text="📍" FontSize="16"/>
                     <Label x:Name="CityTitleLabel"
                            Text="איקאה • תל אביב"
-                           TextColor="White"
+                           TextColor="#0051BA"
                            FontSize="18"
                            FontAttributes="Bold"
                            VerticalTextAlignment="Center"/>
