@@ -17,7 +17,7 @@
                    Aspect="AspectFill"
                    HorizontalOptions="Fill"
                    VerticalOptions="Fill"/>
-          
+
             <Image Source="tile.png" />
 
 
@@ -29,16 +29,16 @@
                     <TapGestureRecognizer Tapped="OnMapTapped"/>
                 </GraphicsView.GestureRecognizers>
             </GraphicsView>
-      
+
         </Grid>
 
         <!-- 2. שכבה עליונה מרחפת: כותרת הסניף בסגנון איקאה -->
         <VerticalStackLayout VerticalOptions="Start" Padding="20,15,20,0">
-            <Frame>BackgroundColor="#FFCC00"
+            <Frame BackgroundColor="#FFCC00"
                    CornerRadius="18"
                    HasShadow="True"
                    Padding="16,10"
-                   BorderColor="#0051BA"
+                   BorderColor="#0051BA" >
                 <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
                     <Label Text="📍" FontSize="16"/>
                     <Label x:Name="CityTitleLabel"
@@ -94,7 +94,7 @@
                 BackgroundColor="#F4F5F7"/>
                         </VerticalStackLayout>
 
-    
+
 
                     </Grid>
                     <Grid>
